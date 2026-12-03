@@ -30,6 +30,7 @@
           <div class="seg" role="group" aria-label="Theme">
             ${['system', 'light', 'dark'].map((t) => `<button type="button" data-t="${t}" class="${t === theme ? 'on' : ''}" aria-pressed="${t === theme}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}
           </div></div>
+        ${sw('nature', 'Nature sounds', 'Soft rain while you think · no music')}
         ${sw('sound', 'Sound', 'Soft clicks and chimes')}
         ${sw('haptics', 'Haptics', 'Vibration on supported phones')}
         ${sw('timer', 'Show timer', 'Hide it for a calmer, logic-first session')}
@@ -38,6 +39,7 @@
       <h2>App</h2>
       <div class="group">
         <div class="row"><div class="lbl">Send feedback<small>A bug or an idea? It goes straight to us</small></div><button type="button" class="chip" id="feedback">Write</button></div>
+        ${window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppUpdate ? '<div class="row"><div class="lbl">Rate MindGrid<small>Enjoying it? A rating on Google Play helps a lot</small></div><button type="button" class="chip" id="rate">Rate</button></div>' : ''}
         <div class="row"><div class="lbl">How to play<small>Rules for every puzzle</small></div><a class="chip" href="howto.html">Open</a></div>
         <div class="row"><div class="lbl">Privacy policy<small>What MindGrid and its ad partner process</small></div><a class="chip" href="privacy.html">Open</a></div>
         ${MG.adsAvailable && !MG.removeAds.owned() ? '<div class="row"><div class="lbl">Ad privacy choices<small>Review or change your ad consent</small></div><button type="button" class="chip" id="adPrivacy">Manage</button></div>' : ''}
@@ -48,6 +50,8 @@
         <button type="button" class="chip" id="replaySplash" style="margin:10px 0">${MG.icon('play')}Replay intro</button>
         <button type="button" class="chip" id="replayTut" style="margin:10px 0">${MG.icon('help')}Replay tutorials</button><br>No account needed. Your progress stays on this device.${MG.adsAvailable ? (MG.removeAds.owned() ? '<br>Ads removed. Thank you for supporting MindGrid!' : '<br>Ads between levels keep MindGrid free.') : ''}</p>`;
     document.getElementById('feedback').addEventListener('click', () => MG.FEEDBACK.open());
+    const rate = document.getElementById('rate');
+    if (rate) rate.addEventListener('click', () => window.Capacitor.Plugins.AppUpdate.openAppStore().catch(() => {}));
     const buy = document.getElementById('buyNoAds'), restore = document.getElementById('restoreNoAds');
     if (buy) buy.addEventListener('click', () => MG.removeAds.buy());
     if (restore) restore.addEventListener('click', () => MG.removeAds.restore());
@@ -60,6 +64,7 @@
     app.querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => { MG.setSetting('theme', b.dataset.t); render(); }));
     app.querySelectorAll('[data-k]').forEach((i) => i.addEventListener('change', () => {
       MG.setSetting(i.dataset.k, i.checked);
+      if (i.dataset.k === 'nature' && MG.nature) MG.nature.sync();
       if (i.dataset.k === 'sound' && i.checked) MG.sfx('place');
       if (i.dataset.k === 'haptics' && i.checked) MG.buzz(20);
     }));

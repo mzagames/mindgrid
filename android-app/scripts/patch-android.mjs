@@ -57,6 +57,29 @@ const appGradle = edit('app/build.gradle', (g) => g.includes('com.android.billin
 if (!appGradle.includes('com.android.billingclient:billing:9.1.0')) throw new Error('Could not add Google Play Billing to app/build.gradle');
 
 
+// ---- 1.8.0: Google Play rating card + 24 h play reminder (MzaEngage plugin, js/engage.js).
+copyFileSync(join(here, '..', 'native', 'MzaEngagePlugin.java'), join(javaDir, 'MzaEngagePlugin.java'));
+copyFileSync(join(here, '..', 'native', 'MzaReminderReceiver.java'), join(javaDir, 'MzaReminderReceiver.java'));
+mkdirSync(join(android, 'app', 'src', 'main', 'res', 'drawable'), { recursive: true });
+copyFileSync(join(here, '..', 'native', 'mza_stat_icon.xml'), join(android, 'app', 'src', 'main', 'res', 'drawable', 'mza_stat_icon.xml'));
+console.log('copied MzaEngagePlugin.java, MzaReminderReceiver.java, mza_stat_icon.xml');
+const activity2 = edit('app/src/main/java/com/mzagaming/mindgrid/MainActivity.java', (m) => m.includes('MzaEngagePlugin') ? m :
+  m.replace('registerPlugin(MzaBillingPlugin.class);', 'registerPlugin(MzaBillingPlugin.class);\n        registerPlugin(MzaEngagePlugin.class);'));
+if (!activity2.includes('registerPlugin(MzaEngagePlugin.class)')) throw new Error('Could not register MzaEngagePlugin in MainActivity');
+const appGradle2 = edit('app/build.gradle', (g) => g.includes('com.google.android.play:review') ? g :
+  g.replace(/dependencies\s*\{/, "dependencies {\n    implementation 'com.google.android.play:review:2.0.2'"));
+if (!appGradle2.includes('com.google.android.play:review:2.0.2')) throw new Error('Could not add Play review to app/build.gradle');
+const manifest2 = edit('app/src/main/AndroidManifest.xml', (m) => {
+  let out = m;
+  if (!out.includes('android.permission.POST_NOTIFICATIONS'))
+    out = out.replace(/(<application)/, '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    $1');
+  if (!out.includes('MzaReminderReceiver'))
+    out = out.replace('</application>', '    <receiver android:name=".MzaReminderReceiver" android:exported="false" />\n    </application>');
+  return out;
+});
+if (!manifest2.includes('POST_NOTIFICATIONS') || !manifest2.includes('MzaReminderReceiver')) throw new Error('Could not add the reminder to AndroidManifest.xml');
+
+
 const vars = readFileSync(join(android, 'variables.gradle'), 'utf8');
 console.log('SDK levels:', (vars.match(/(minSdkVersion|compileSdkVersion|targetSdkVersion)\s*=\s*\d+/g) || []).join(', '));
 console.log(`Version ${versionName} (${versionCode}), AdMob app ${appId}`);
