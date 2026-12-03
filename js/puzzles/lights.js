@@ -73,7 +73,10 @@
       },
       isSolved: function () { return state.every(function (v) { return v === 0; }); },
       hint: function () {
-        for (var i = 0; i < N; i++) if (P.solution[i] ^ pressed[i]) { hintAt = i; render(); return true; }
+        for (var i = 0; i < N; i++) if (P.solution[i] ^ pressed[i]) {
+          if (hintAt === i) { render(); return false; } // already showing this cell: no extra hint charged
+          hintAt = i; render(); return true;
+        }
         return false;
       }
     };

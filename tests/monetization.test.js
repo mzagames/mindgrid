@@ -10,11 +10,12 @@ function context(native, store) {
   store = store || {};
   var calls = [];
   var listeners = {};
+  var adh = [];
   var ctx = {
     console: console, Date: Date, JSON: JSON, Promise: Promise, setTimeout: setTimeout, clearTimeout: clearTimeout,
     localStorage: { getItem: function (k) { return k in store ? store[k] : null; }, setItem: function (k, v) { store[k] = String(v); }, removeItem: function (k) { delete store[k]; } },
     sessionStorage: { getItem: function () { return null; }, setItem: function () {} },
-    document: { documentElement: { setAttribute: function () {}, removeAttribute: function () {}, classList: { add: function () {} }, style: { setProperty: function () {} } },
+    document: { documentElement: { setAttribute: function () {}, removeAttribute: function () {}, classList: { add: function () {} }, style: { setProperty: function (k, v) { if (k === '--ad-h') adh.push(v); } } },
       addEventListener: function () {}, readyState: 'complete', body: { className: 'page-home', classList: { contains: function () { return false; } } }, hidden: false },
     navigator: { onLine: true, userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 8)' }, location: { protocol: 'file:' }
   };
@@ -32,7 +33,7 @@ function context(native, store) {
   ['js/core.js', 'js/billing.js', 'js/ads.js', 'js/feedback.js'].forEach(function (f) {
     vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
   });
-  return { ctx: ctx, MG: ctx.MG, calls: calls, listeners: listeners, store: store };
+  return { ctx: ctx, MG: ctx.MG, calls: calls, listeners: listeners, store: store, adh: adh };
 }
 function tick() { return new Promise(function (r) { setTimeout(r, 5); }); }
 
@@ -69,6 +70,22 @@ function tick() { return new Promise(function (r) { setTimeout(r, 5); }); }
   var c = context({ 'MzaBilling.getState': function () { return { owned: false }; }, 'MzaBilling.restore': function () { return { owned: true }; } });
   await c.MG.removeAds.restore();
   ok(c.MG.removeAds.owned(), 'Restore purchase brings it back');
+
+  // ---- 1.7.2: new players get a grace period, and the banner slot is reserved before the ad arrives
+  var g = context({ 'MzaBilling.getState': function () { return { owned: false }; } });
+  await tick();
+  var shownAt = g.calls.length, wentG = false;
+  for (var j = 0; j < 3; j++) g.MG.adsSolved();
+  g.MG.adsBetweenLevels(function () { wentG = true; });
+  ok(wentG && g.calls.slice(shownAt).every(function (c) { return c !== 'AdMob.showInterstitial' && c !== 'AdMob.prepareInterstitial'; }), 'new player: no full-screen ad after only 3 solves');
+  for (var k = 0; k < 3; k++) g.MG.adsSolved();
+  await tick(); await tick();
+  ok(g.calls.indexOf('AdMob.prepareInterstitial') >= 0, 'after the grace period an ad is prepared between levels');
+  ok(g.adh.length && g.adh[0] === '56px', 'first launch: banner slot reserved at a typical height before the ad loads (' + g.adh[0] + ')');
+  var g2 = context({ 'MzaBilling.getState': function () { return { owned: false }; } }, { 'mindgrid.bannerH': '62' });
+  ok(g2.adh[0] === '62px', 'later launches reserve the remembered banner height (' + g2.adh[0] + ')');
+  var g3 = context({ 'MzaBilling.getState': function () { return { owned: true }; } }, { 'mindgrid.noads': '1' });
+  ok(g3.adh.every(function (v) { return v === '0px'; }), 'ad-free players never get a reserved gap');
 
   // ---- feedback
   var FB = web.MG.FEEDBACK;

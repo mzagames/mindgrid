@@ -14,6 +14,7 @@
     banner: 'ca-app-pub-8128005061512507/3841037968',
     everySolves: 3,
     minGapMs: 90 * 1000,
+    graceSolves: 6, // a brand-new player solves this many puzzles before the first full-screen ad
     testing: false // true = Google test ads (use while developing; never click your own live ads)
   };
   var BANNER_PAGES = ['page-home', 'page-daily', 'page-journey', 'page-archive', 'page-stats'];
@@ -23,7 +24,7 @@
   MG.adsAvailable = !!AdMob;
 
   var KEY = 'mindgrid.ads';
-  var state = { solves: 0, last: 0 };
+  var state = { solves: 0, last: 0, total: 0 };
   try { state = Object.assign(state, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* ignore */ }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignore */ } }
 
@@ -55,6 +56,11 @@
   var bs = { state: 'none', h: 0 }; // none | shown | hidden
   try { bs = Object.assign(bs, JSON.parse(sessionStorage.getItem(SKEY) || '{}')); } catch (e) { /* ignore */ }
   function saveBs() { try { sessionStorage.setItem(SKEY, JSON.stringify(bs)); } catch (e) { /* ignore */ } }
+  var HKEY = 'mindgrid.bannerH';
+  function rememberedH() { try { return +localStorage.getItem(HKEY) || 0; } catch (e) { return 0; } }
+  function rememberH(px) { try { if (px > 0) localStorage.setItem(HKEY, String(Math.round(px))); } catch (e) { /* ignore */ } }
+  // first launch ever: a typical anchored adaptive banner is ~50-60 dp tall
+  function reservedH() { return bs.h || rememberedH() || 56; }
   function setAdHeight(px) { document.documentElement.style.setProperty('--ad-h', Math.max(0, Math.round(px || 0)) + 'px'); }
 
   var wantBanner = false, retryTimer = null, retryDelay = 15000, listening = false, busy = false;
@@ -62,7 +68,7 @@
     if (listening) return;
     listening = true;
     AdMob.addListener('bannerAdSizeChanged', function (s) {
-      if (s && s.height) { bs.h = s.height; saveBs(); }
+      if (s && s.height) { bs.h = s.height; saveBs(); rememberH(s.height); }
       if (wantBanner) setAdHeight(s && s.height);
     });
     AdMob.addListener('bannerAdLoaded', function () {
@@ -72,7 +78,8 @@
     AdMob.addListener('bannerAdFailedToLoad', function () { failed(); });
   }
   function failed() {
-    bs.state = 'none'; saveBs(); setAdHeight(0);
+    bs.state = 'none'; saveBs();
+    setAdHeight(wantBanner ? reservedH() : 0); // keep the slot while retrying: no layout jump
     AdMob.removeBanner().catch(function () {});
     scheduleRetry();
   }
@@ -92,7 +99,7 @@
   function showBanner() {
     if (adFree()) { hideBanner(); return; }
     wantBanner = true;
-    if (bs.state !== 'none' && bs.h) setAdHeight(bs.h); // keep layout stable while it comes back
+    setAdHeight(reservedH()); // reserve the slot before the ad arrives, so the tab bar never jumps
     init().then(function (ok) {
       if (!ok || !wantBanner) return;
       listen();
@@ -115,8 +122,9 @@
     else AdMob.resumeBanner().catch(function () { bs.state = 'none'; loadBanner(); });
   });
 
-  function dueSoon() { return state.solves + 1 >= CFG.everySolves; }
-  function due() { return state.solves >= CFG.everySolves && Date.now() - state.last >= CFG.minGapMs; }
+  function graceOver() { return (state.total || 0) >= CFG.graceSolves; }
+  function dueSoon() { return graceOver() && state.solves + 1 >= CFG.everySolves; }
+  function due() { return graceOver() && state.solves >= CFG.everySolves && Date.now() - state.last >= CFG.minGapMs; }
   function prepareInterstitial() {
     if (!AdMob || interstitialLoaded || adFree()) return;
     init().then(function (ok) {
@@ -129,7 +137,7 @@
 
   /** Call once when a puzzle is solved. */
   MG.adsSolved = function () {
-    state.solves++; save();
+    state.solves++; state.total = (state.total || 0) + 1; save();
     if (dueSoon()) prepareInterstitial();
   };
 
