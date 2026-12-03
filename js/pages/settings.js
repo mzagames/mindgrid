@@ -30,7 +30,6 @@
           <div class="seg" role="group" aria-label="Theme">
             ${['system', 'light', 'dark'].map((t) => `<button type="button" data-t="${t}" class="${t === theme ? 'on' : ''}" aria-pressed="${t === theme}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}
           </div></div>
-        ${sw('nature', 'Nature sounds', 'Soft rain while you think · no music')}
         ${sw('sound', 'Sound', 'Soft clicks and chimes')}
         ${sw('haptics', 'Haptics', 'Vibration on supported phones')}
         ${sw('timer', 'Show timer', 'Hide it for a calmer, logic-first session')}
@@ -64,7 +63,6 @@
     app.querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => { MG.setSetting('theme', b.dataset.t); render(); }));
     app.querySelectorAll('[data-k]').forEach((i) => i.addEventListener('change', () => {
       MG.setSetting(i.dataset.k, i.checked);
-      if (i.dataset.k === 'nature' && MG.nature) MG.nature.sync();
       if (i.dataset.k === 'sound' && i.checked) MG.sfx('place');
       if (i.dataset.k === 'haptics' && i.checked) MG.buzz(20);
     }));

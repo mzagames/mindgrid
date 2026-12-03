@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var MG = (window.MG = window.MG || {});
-  MG.VERSION = '1.8.0';
+  MG.VERSION = '1.8.1';
   MG.puzzles = {};
   MG.ORDER = ['blocks', 'pipes', 'link', 'crowns', 'lights', 'balance'];
   MG.EMOJI = { blocks: '🟧', pipes: '🟩', link: '🟥', crowns: '🟪', lights: '🟦', balance: '🟨' };
@@ -69,7 +69,7 @@
   var KEY = 'mindgrid.v1';
   function defaults() {
     return {
-      settings: { theme: 'system', nature: true, sound: true, haptics: true, timer: true, dailyDiff: 'medium', seen: {} },
+      settings: { theme: 'system', sound: true, haptics: true, timer: true, dailyDiff: 'medium', seen: {} },
       results: {}, progress: {}, journey: { level: 1 }, days: {}, log: [],
       practice: {}, mix: { level: 1 }, stars: {}, iq: null,
       form: {}, levels: {}, fps: [], salt: 0 // level director: per-puzzle form, generated levels, fingerprints, player seed
